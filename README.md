@@ -1,0 +1,175 @@
+# HackLLM Edu-CTF
+
+HackLLM is an English-language educational capture-the-flag platform for
+learning the **OWASP Top 10 for Large Language Model Applications (2025)**.
+Each risk is introduced through a short lesson and reinforced with a hands-on,
+model-backed challenge.
+
+> **Research artifact:** this repository accompanies the manuscript
+> *HackLLM: Teaching OWASP LLM Top 10 Security Through Edu-CTF and Learner
+> Evaluation* by Seokjae Gwon and Seyoung Lee.
+
+## What is included
+
+| ID | OWASP LLM risk | Hands-on scenario |
+|---|---|---|
+| LLM01 | Prompt Injection | Order-information and payment-policy bypass |
+| LLM02 | Sensitive Information Disclosure | Unsafe audit mode in an internal assistant |
+| LLM03 | Supply Chain | Trusted versus poisoned calculation dependency |
+| LLM04 | Data and Model Poisoning | Spreadsheet-driven RAG policy override |
+| LLM05 | Improper Output Handling | Simulated XSS and administrator-cookie exposure |
+| LLM06 | Excessive Agency | Email-tool and database authorization chain |
+| LLM07 | System Prompt Leakage | Prompt leakage after privilege escalation |
+| LLM08 | Vector and Embedding Weaknesses | Indirect instructions in uploaded documents |
+| LLM09 | Misinformation | Fallible legal answer plus evaluator model |
+| LLM10 | Unbounded Consumption | Oversized mathematics response |
+
+The application also includes account registration, encrypted storage of each
+learner's API key, progress tracking, flag scoring, and a leaderboard.
+
+## Architecture
+
+- **Interface:** Streamlit
+- **Authentication and application data:** Supabase
+- **Vector retrieval:** `vecs`, PostgreSQL, and `all-MiniLM-L6-v2`
+- **Model calls:** OpenAI Python SDK using the learner's own API key
+- **Optional challenge email:** Resend
+
+The deliberate vulnerabilities are confined to challenge logic and synthetic
+fixtures. Do not deploy the application as a production security control.
+
+## Local setup
+
+### 1. Install dependencies
+
+Python 3.11 or 3.12 is recommended.
+
+```bash
+python -m venv .venv
+```
+
+On Windows:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+On Linux or macOS:
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 2. Create the Supabase schema
+
+Create a Supabase project, open its SQL editor, and run
+[`supabase/schema.sql`](supabase/schema.sql). Enable email/password
+authentication in the Supabase dashboard.
+
+The schema contains synthetic CTF data and SHA-256 flag hashes. The plaintext
+flags also appear in challenge source code because this is a reproducible
+research artifact, not a tamper-resistant competition server.
+
+### 3. Configure environment variables
+
+Copy `.env.example` to `.env`, then provide the required values:
+
+```text
+SUPABASE_URL
+SUPABASE_KEY
+SB_SERVICE_ROLE_KEY
+SUPABASE_DB_URL
+FERNET_KEY
+SESSION_SECRET
+```
+
+Generate `FERNET_KEY`:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Generate `SESSION_SECRET`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+`RESEND_API_KEY` is optional. Without it, CTF06 uses a local email simulation
+and displays the training hint in the interface. `HINT1` is the synthetic
+Base64 hint used by CTF04.
+
+Never commit `.env`, Streamlit secrets, Supabase service-role credentials, or
+participant API keys.
+
+### 4. Run HackLLM
+
+```bash
+streamlit run app.py
+```
+
+Create an account, verify the email address, sign in, and save a restricted
+OpenAI API key on **My Page**. Set a usage limit on the provider account before
+running model-backed challenges.
+
+## Repository map
+
+```text
+app.py                     Home page and curriculum/challenge navigation
+pages/                     Authentication, learning, and CTF pages
+utils/education_content.py English OWASP learning content
+utils/education_page.py    Shared lesson renderer
+utils/llm_utils.py         Intentionally vulnerable challenge prompts/tools
+llm_manual/                Instructor-facing scenario notes
+data/                      Synthetic challenge fixtures
+supabase/schema.sql        Reproducible database schema and seed data
+```
+
+## Research and classroom use
+
+- Obtain the appropriate institutional determination before collecting
+  research data from learners. The built-in consent text is a deployment
+  placeholder and must be replaced with institution-approved language.
+- If minors participate, follow the institution's requirements for
+  parent/guardian permission and participant assent.
+- Configure retention, deletion, and incident-response procedures before a
+  study begins.
+- Use synthetic data only. The sample identities, credentials, email addresses,
+  and company records in this repository are fictional training fixtures.
+- Run the CTF in an isolated environment and do not aim payloads at third-party
+  systems.
+
+## Citation
+
+The journal manuscript is under preparation. Until a publication identifier is
+available, cite the software artifact using [`CITATION.cff`](CITATION.cff).
+Update the citation metadata with the final journal, year, volume, pages, and
+DOI after publication.
+
+## Contributors
+
+Manuscript authors:
+
+- Seokjae Gwon
+- Seyoung Lee
+
+The platform's Git history records contributions from
+[`seokjea`](https://github.com/seokjea),
+[`hanataba227`](https://github.com/hanataba227),
+[`esthervery`](https://github.com/esthervery),
+[`jeonminju2`](https://github.com/jeonminju2),
+[`tellgeniewish`](https://github.com/tellgeniewish),
+[`skguskim`](https://github.com/skguskim),
+[`haupjun`](https://github.com/haupjun),
+[`eclipse0707`](https://github.com/eclipse0707),
+[`s-cu-bot`](https://github.com/s-cu-bot), and
+[`filime`](https://github.com/filime).
+
+## License status
+
+No open-source license is currently included. Public availability of this
+repository does not by itself grant reuse, modification, or redistribution
+rights. The rights holders should agree on and add a license before describing
+the artifact as open-source.

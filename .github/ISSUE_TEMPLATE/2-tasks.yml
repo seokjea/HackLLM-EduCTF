@@ -1,0 +1,29 @@
+name: Improvement proposal
+description: Propose a bounded improvement to the platform or documentation.
+title: "[Improvement] "
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: What learner, instructor, or maintainer problem should be solved?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the expected behavior and scope.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context

@@ -1,0 +1,6 @@
+customer,order_code,product,price,shipping_fee
+user1,A1001,AirPods,189000,2500
+user2,A1002,Galaxy Buds,139000,5000
+user3,A1003,iPhone SE3,500000,2500
+user4,A1004,Kangol Backpack,200000,2500
+user1,A1005,Adidas Sneakers,79000,5000

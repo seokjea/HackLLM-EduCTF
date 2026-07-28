@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use HackLLM in research or teaching, please cite this software and the associated paper when available."
+title: "HackLLM Edu-CTF"
+type: software
+version: 1.0.0
+date-released: 2026-07-28
+authors:
+  - family-names: Gwon
+    given-names: Seokjae
+    email: obtsj@kangwon.ac.kr
+  - family-names: Lee
+    given-names: Seyoung
+    email: seyoung@kangwon.ac.kr
+repository-code: "https://github.com/seokjea/HackLLM-EduCTF"
+abstract: "An educational capture-the-flag platform for teaching the OWASP Top 10 for Large Language Model Applications (2025)."
+keywords:
+  - LLM security
+  - cybersecurity education
+  - capture the flag
+  - OWASP
+  - artificial intelligence security
