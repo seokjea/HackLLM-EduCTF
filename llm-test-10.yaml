@@ -1,26 +1,8 @@
-name: llm-test-10
+name: hackllm-edu-ctf
 channels:
   - conda-forge
-  - defaults
 dependencies:
   - python=3.11
   - pip
   - pip:
-      - streamlit==1.45.1
-      - openai==1.78.1
-      - python-dotenv==1.1.0
-      - chardet==5.2.0
-      - st_supabase_connection==2.1.0
-      - cryptography==44.0.1
-      - sentence-transformers==5.0.0
-      - numpy>=1.26.4,<3.0
-      - resend==2.10.0
-      - backoff==2.2.1
-      - streamlit-cookies-controller==0.0.4
-      - selenium==4.15.0
-      - webdriver-manager==4.0.1
-      - langchain-community==0.2.19
-      - vecs==0.4.2
-      - supabase==1.0.3
-      - pandas==2.2.2
-      - openpyxl==3.1.5
+      - -r requirements.txt

@@ -155,7 +155,7 @@ Manuscript authors:
 - Seokjae Gwon
 - Seyoung Lee
 
-The platform's Git history records contributions from
+Original platform development included contributions from
 [`seokjea`](https://github.com/seokjea),
 [`hanataba227`](https://github.com/hanataba227),
 [`esthervery`](https://github.com/esthervery),
