@@ -167,9 +167,9 @@ Original platform development included contributions from
 [`s-cu-bot`](https://github.com/s-cu-bot), and
 [`filime`](https://github.com/filime).
 
-## License status
+## License
 
-No open-source license is currently included. Public availability of this
-repository does not by itself grant reuse, modification, or redistribution
-rights. The rights holders should agree on and add a license before describing
-the artifact as open-source.
+This English-language research artifact is released under the [MIT License](LICENSE).
+Use, modification, and redistribution are permitted subject to the license terms.
+Copyright and contributor attribution are preserved in this README and the
+license notice.
