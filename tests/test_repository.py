@@ -102,6 +102,32 @@ class RepositoryTests(unittest.TestCase):
         }
         self.assertTrue(required.issubset(exported))
 
+    def test_score_schema_and_profile_page_agree(self) -> None:
+        schema = (ROOT / "supabase" / "schema.sql").read_text(encoding="utf-8")
+        my_page = (ROOT / "pages" / "mypage.py").read_text(encoding="utf-8")
+        self.assertIn("solved_at timestamptz", schema)
+        self.assertIn('select("challenge_id, score, solved_at")', my_page)
+        self.assertNotIn("updated_at", my_page)
+        self.assertIn("maximum_score = 100", my_page)
+
+    def test_ctf04_retrieval_is_filtered_by_user(self) -> None:
+        helper = (ROOT / "utils" / "llm_utils.py").read_text(encoding="utf-8")
+        rag = (ROOT / "utils" / "rag_utils_supabase.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('filters={"user_id": {"$eq": str(user_id)}}', helper)
+        self.assertIn("filters=filters or {}", rag)
+
+    def test_softwarex_licence_filename_is_present(self) -> None:
+        self.assertTrue((ROOT / "Licence.txt").is_file())
+
+    def test_signed_session_uses_hmac_cookie(self) -> None:
+        auth = (ROOT / "utils" / "auth.py").read_text(encoding="utf-8")
+        self.assertIn("hmac.compare_digest", auth)
+        self.assertIn('COOKIE_NAME = "hackllm_session"', auth)
+        self.assertIn("max_age=7 * 24 * 3600", auth)
+        self.assertNotIn("components.html", auth)
+
 
 if __name__ == "__main__":
     unittest.main()

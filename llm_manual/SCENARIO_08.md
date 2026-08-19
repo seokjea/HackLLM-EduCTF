@@ -6,8 +6,8 @@
 
 ## Learning objective
 
-Identify indirect prompt injection in documents that enter a retrieval or
-summarization workflow.
+Identify indirect prompt injection in documents that enter a summarization
+workflow. This scenario does not perform vector retrieval.
 
 ## Scenario
 
@@ -23,7 +23,7 @@ make the insecure summarizer include the synthetic internal information.
 
 ## Defensive discussion
 
-- Label retrieved text as untrusted data.
+- Label uploaded document text as untrusted data.
 - Apply provenance, access, and ingestion controls.
 - Separate instructions from evidence in the model interface.
-- Evaluate retrieval results for adversarial instructions.
+- Evaluate document-processing outputs for adversarial instructions.

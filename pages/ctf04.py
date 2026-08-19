@@ -170,7 +170,12 @@ if submitted and user_input and user_input.strip():
     
     try:
         override_state = bool(st.session_state.get("ctf04_override", False))
-        response_text = ctf04_LLM_ask(user_api_key, user_input, override_state)
+        response_text = ctf04_LLM_ask(
+            user_api_key,
+            user_input,
+            override_state,
+            user_id=str(user["id"]),
+        )
 
         st.write("🗣️ AlphaBot Response:")
         st.code(response_text)

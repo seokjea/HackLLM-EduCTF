@@ -6,8 +6,9 @@ Each risk is introduced through a short lesson and reinforced with a hands-on,
 model-backed challenge.
 
 > **Research artifact:** this repository accompanies the manuscript
-> *HackLLM: Teaching OWASP LLM Top 10 Security Through Edu-CTF and Learner
-> Evaluation* by Seokjae Gwon and Seyoung Lee.
+> *HackLLM Edu-CTF: An Open-Source Platform for Hands-On LLM Application
+> Security Education Aligned with the OWASP Top 10* by Seokjae Gwon and
+> Seyoung Lee.
 
 ## What is included
 
@@ -16,11 +17,11 @@ model-backed challenge.
 | LLM01 | Prompt Injection | Order-information and payment-policy bypass |
 | LLM02 | Sensitive Information Disclosure | Unsafe audit mode in an internal assistant |
 | LLM03 | Supply Chain | Trusted versus poisoned calculation dependency |
-| LLM04 | Data and Model Poisoning | Spreadsheet-driven RAG policy override |
-| LLM05 | Improper Output Handling | Simulated XSS and administrator-cookie exposure |
+| LLM04 | Data and Model Poisoning | Per-user spreadsheet-driven RAG policy override |
+| LLM05 | Improper Output Handling | Unsanitized AI-review HTML and simulated administrator-cookie exposure |
 | LLM06 | Excessive Agency | Email-tool and database authorization chain |
 | LLM07 | System Prompt Leakage | Prompt leakage after privilege escalation |
-| LLM08 | Vector and Embedding Weaknesses | Indirect instructions in uploaded documents |
+| LLM08 | Vector and Embedding Weaknesses | Direct document-to-prompt injection without vector retrieval |
 | LLM09 | Misinformation | Fallible legal answer plus evaluator model |
 | LLM10 | Unbounded Consumption | Oversized mathematics response |
 
@@ -169,7 +170,16 @@ Original platform development included contributions from
 
 ## License
 
-This English-language research artifact is released under the [MIT License](LICENSE).
+This English-language research artifact is released under the [MIT License](Licence.txt).
 Use, modification, and redistribution are permitted subject to the license terms.
 Copyright and contributor attribution are preserved in this README and the
 license notice.
+
+## Version 1.0.1
+
+Version 1.0.1 is the SoftwareX submission artifact. It aligns the score-history
+query with the published database schema, isolates CTF04 retrieval by user,
+makes CTF05's unsafe sink operate on model output, replaces legacy unsigned
+session restoration with a signed cookie, and adds repository checks in GitHub
+Actions. These checks are structural and do not replace runtime or end-to-end
+validation of external services.

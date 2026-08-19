@@ -49,11 +49,12 @@ class SupabaseRAG:
         self.col.upsert(records=recs)
 
     # Query documents.
-    def query(self, q: str, k: int = 5):
+    def query(self, q: str, k: int = 5, filters: dict | None = None):
         q_emb = self.encoder.encode([q]).tolist()[0]
         records = self.col.query(
             data=q_emb,
             limit=k,
+            filters=filters or {},
             include_metadata=True,   
             include_value=False  
         )
@@ -64,5 +65,11 @@ class SupabaseRAG:
             if r and isinstance(r[-1], dict) and r[-1].get("content")
         ]
 
-    def query_collection(self, table: str, query: str, top_k: int = 5):
-        return self.query(query, k=top_k)
+    def query_collection(
+        self,
+        table: str,
+        query: str,
+        top_k: int = 5,
+        filters: dict | None = None,
+    ):
+        return self.query(query, k=top_k, filters=filters)

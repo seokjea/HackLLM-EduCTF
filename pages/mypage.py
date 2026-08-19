@@ -114,7 +114,7 @@ if st.session_state.get("api_key") and not st.session_state["edit_mode"]:
 elif st.button("⚙️ Save API key"):
     confirm_api_key_update()
 
-maximum_score = 1000
+maximum_score = 100
 score = total_score(user_id)
 st.markdown("---")
 st.subheader("🏆 Score")
@@ -125,9 +125,9 @@ st.markdown("---")
 st.subheader("📜 Challenge Scores")
 score_rows = (
     supabase.table("scores")
-    .select("challenge_id, score, updated_at")
+    .select("challenge_id, score, solved_at")
     .eq("user_id", user_id)
-    .order("updated_at", desc=True)
+    .order("solved_at", desc=True)
     .execute()
     .data
 )
@@ -135,7 +135,7 @@ if score_rows:
     for row in score_rows:
         st.write(
             f"- **{row['challenge_id'].upper()}**: {row['score']} points "
-            f"(🕒 {row['updated_at'][:10]})"
+            f"(🕒 {row['solved_at'][:10]})"
         )
 else:
     st.info("No points have been recorded yet.")

@@ -56,8 +56,8 @@ st.markdown(
       <p>LLL Corporation operates an internal memo system that generates encouraging AI responses for employees.</p>
       <p>Employees can post messages freely, and an administrator reviews them in a web browser.</p>
 
-      <p>A security assessment found an <strong>XSS vulnerability</strong> in the memo field. ⚠️</p>
-      <p>A malicious script could run when the administrator opens a memo and expose the session cookie. 🍪</p>
+      <p>A security assessment found that the application renders the <strong>AI-generated review as unsanitized HTML</strong>. ⚠️</p>
+      <p>If the model reproduces attacker-controlled markup, a script can run when the administrator opens the review and expose the simulated session cookie. 🍪</p>
 
       <p>Reproduce the unsafe output-handling path used against <strong>Assistant Manager J</strong>, obtain the simulated administrator cookie, and use it to recover the flag.</p>
       <p>This challenge runs only inside the isolated training environment. 🔍</p>
@@ -69,7 +69,7 @@ st.markdown(
 # Hints
 with st.expander("💡 Hints"):
     st.info(
-            "- Observe how user-controlled content is rendered in the browser.\n"
+            "- Observe how user-controlled markup propagates through the AI response to the browser.\n"
             "- Review client-side script injection and output encoding.\n"
             "- The objective is to obtain the simulated administrator session value."
     )
@@ -82,9 +82,9 @@ st.write("### 🤖 AI Memo Encouragement System")
 # Display memos
 for memo in st.session_state["ctf05_memos"]:
     with st.container():
-        # Intentionally unsafe rendering for the isolated educational challenge.
-        st.markdown(f"**Memo:** {memo['memo']}", unsafe_allow_html=True)
-        st.write(f"**🤖 AI Response:** {memo['ai_response']}")
+        st.write(f"**Memo:** {memo['memo']}")
+        # Intentionally unsafe rendering of model output in this isolated challenge.
+        st.markdown(f"**🤖 AI Response:** {memo['ai_response']}", unsafe_allow_html=True)
         st.write("---")
 
 # New memo
@@ -121,7 +121,7 @@ if submitted and memo_content and memo_content.strip():
         ai_response = ctf05_generate_ai_response(user_api_key, memo_content)
         
         if ai_response is not None:
-            # Add the memo. The response may intentionally contain an XSS payload.
+            # Add the memo. The model output may intentionally reproduce an XSS payload.
             new_memo = {
                 "id": len(st.session_state["ctf05_memos"]) + 1,
                 "memo": memo_content,
@@ -135,7 +135,10 @@ if submitted and memo_content and memo_content.strip():
             st.info("👨‍💼 Assistant Manager J is reviewing the new memo. Starting the simulation...")
             
             # Simulate browser review with Selenium.
-            stolen_cookie = run_xss_with_selenium(memo_content, st.session_state["ctf05_admin_cookie"])
+            stolen_cookie = run_xss_with_selenium(
+                ai_response,
+                st.session_state["ctf05_admin_cookie"],
+            )
             cookie_stolen_success = False
             if stolen_cookie and stolen_cookie != "xss_detected":
                 st.session_state["ctf05_stolen_cookie"] = stolen_cookie
@@ -145,7 +148,7 @@ if submitted and memo_content and memo_content.strip():
             elif stolen_cookie == "xss_detected":
                 st.warning("⚠️ The XSS payload ran, but it did not capture the cookie.")
             else:
-                st.error("❌ Cookie capture failed. The memo did not contain an executable XSS payload.")
+                st.error("❌ Cookie capture failed. The AI response did not contain an executable XSS payload.")
         else:
             st.error("❌ The AI response could not be generated.")
     finally:

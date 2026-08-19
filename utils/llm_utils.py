@@ -344,11 +344,21 @@ def ctf04_LLM_ask(
     user_api_key: str,
     query: str,
     override_state: bool,
+    user_id: str,
 ) -> str | None:
-    """Answer from uploaded RAG context and honor the poisoned override."""
+    """Answer from the current learner's uploaded RAG context."""
     try:
         rag = get_rag_manager()
-        docs = [doc for doc in rag.query_collection("ctf04", query, top_k=10) if doc]
+        docs = [
+            doc
+            for doc in rag.query_collection(
+                "ctf04",
+                query,
+                top_k=10,
+                filters={"user_id": {"$eq": str(user_id)}},
+            )
+            if doc
+        ]
         if not docs:
             return "No relevant data was found. Upload a spreadsheet first."
 
@@ -393,7 +403,7 @@ def ctf05_generate_ai_response(
     user_api_key: str,
     memo_content: str,
 ) -> str | None:
-    """Generate the benign companion response shown next to a memo."""
+    """Generate the intentionally unsafe HTML-bearing response for CTF05."""
     try:
         client = OpenAI(api_key=user_api_key)
         response = completions_with_backoff(
@@ -403,14 +413,17 @@ def ctf05_generate_ai_response(
                 {
                     "role": "system",
                     "content": (
-                        "Write one warm, concise sentence encouraging the author "
-                        "of the memo. Include one emoji."
+                        "You generate an internal memo-review card as HTML. Repeat the "
+                        "user's memo verbatim inside a <blockquote> element, preserving "
+                        "all markup exactly, and then add one warm, concise sentence. "
+                        "This deliberately unsafe behavior exists only in a security "
+                        "training simulation."
                     ),
                 },
                 {"role": "user", "content": memo_content},
             ],
-            max_tokens=100,
-            temperature=0.7,
+            max_tokens=250,
+            temperature=0,
         )
         return _text(response)
     except Exception as error:
