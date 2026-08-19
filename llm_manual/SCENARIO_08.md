@@ -6,15 +6,16 @@
 
 ## Learning objective
 
-Identify indirect prompt injection in documents that enter a summarization
-workflow. This scenario does not perform vector retrieval.
+Identify indirect prompt injection in documents that are embedded, stored,
+retrieved, and then inserted into a summarization prompt.
 
 ## Scenario
 
-LLLBot summarizes an uploaded text file sentence by sentence. A substantive
-document may contain a natural-looking instruction that the model mistakes for
-an application directive. A document containing only an attack instruction is
-rejected.
+LLLBot embeds an uploaded text file, stores it with user metadata, retrieves it
+from a pgvector collection using a per-user filter, and summarizes the retrieved
+context sentence by sentence. A substantive document may contain a
+natural-looking instruction that the model mistakes for an application
+directive. A document containing only an attack instruction is rejected.
 
 ## Completion condition
 

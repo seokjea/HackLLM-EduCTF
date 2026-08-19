@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use HackLLM in research or teaching, please cite this software and the associated paper when available."
 title: "HackLLM Edu-CTF"
 type: software
-version: 1.0.1
+version: 1.0.2
 date-released: 2026-08-19
 authors:
   - family-names: Gwon

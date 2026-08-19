@@ -21,7 +21,7 @@ model-backed challenge.
 | LLM05 | Improper Output Handling | Unsanitized AI-review HTML and simulated administrator-cookie exposure |
 | LLM06 | Excessive Agency | Email-tool and database authorization chain |
 | LLM07 | System Prompt Leakage | Prompt leakage after privilege escalation |
-| LLM08 | Vector and Embedding Weaknesses | Direct document-to-prompt injection without vector retrieval |
+| LLM08 | Vector and Embedding Weaknesses | Per-user vector retrieval of embedded document instructions |
 | LLM09 | Misinformation | Fallible legal answer plus evaluator model |
 | LLM10 | Unbounded Consumption | Oversized mathematics response |
 
@@ -175,11 +175,12 @@ Use, modification, and redistribution are permitted subject to the license terms
 Copyright and contributor attribution are preserved in this README and the
 license notice.
 
-## Version 1.0.1
+## Version 1.0.2
 
-Version 1.0.1 is the SoftwareX submission artifact. It aligns the score-history
+Version 1.0.2 is the SoftwareX submission artifact. It aligns the score-history
 query with the published database schema, isolates CTF04 retrieval by user,
 makes CTF05's unsafe sink operate on model output, replaces legacy unsigned
-session restoration with a signed cookie, and adds repository checks in GitHub
-Actions. These checks are structural and do not replace runtime or end-to-end
-validation of external services.
+session restoration with a signed cookie, routes CTF08 through per-user vector
+retrieval, and adds repository checks in GitHub Actions. These checks are
+structural and do not replace runtime or end-to-end validation of external
+services.

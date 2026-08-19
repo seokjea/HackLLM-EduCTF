@@ -118,6 +118,15 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn('filters={"user_id": {"$eq": str(user_id)}}', helper)
         self.assertIn("filters=filters or {}", rag)
 
+    def test_ctf08_uses_per_user_vector_retrieval(self) -> None:
+        page = (ROOT / "pages" / "ctf08.py").read_text(encoding="utf-8")
+        helper = (ROOT / "utils" / "llm_utils.py").read_text(encoding="utf-8")
+        manager = (ROOT / "utils" / "rag_utils.py").read_text(encoding="utf-8")
+        self.assertIn('get_rag_manager(table="rag_docs_ctf08")', page)
+        self.assertIn('get_rag_manager(table="rag_docs_ctf08")', helper)
+        self.assertIn('filters={"user_id": {"$eq": str(user_id)}}', helper)
+        self.assertIn("_rag_managers", manager)
+
     def test_softwarex_licence_filename_is_present(self) -> None:
         self.assertTrue((ROOT / "Licence.txt").is_file())
 
