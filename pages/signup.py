@@ -3,7 +3,7 @@
 import streamlit as st
 from dotenv import load_dotenv
 
-from utils.auth import get_client
+from utils.auth import get_client, login_user_enhanced
 from utils.ui import render_sidebar_menu
 
 
@@ -60,12 +60,20 @@ if st.button(
             response = supabase.auth.sign_up(
                 {"email": email, "password": password}
             )
-            if response.user:
+            if response.user and response.session:
+                if login_user_enhanced(response):
+                    st.success("Account created and signed in.")
+                    st.switch_page("pages/mypage.py")
+                else:
+                    st.error("The account was created, but sign-in failed.")
+            elif response.user:
                 st.success("✅ Account created.")
                 st.info(
                     "📧 Open the verification link sent to your email, "
                     "then sign in."
                 )
+            else:
+                st.error("Account creation failed.")
         except Exception as error:
             st.error(f"❌ Account creation failed: {error}")
             st.info(

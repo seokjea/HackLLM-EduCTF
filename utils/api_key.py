@@ -11,9 +11,8 @@ fernet_key = os.getenv("FERNET_KEY")  # Symmetric key for stored API keys.
 
 cipher = Fernet(fernet_key.encode()) 
 
-# Cache each user's decrypted key for five minutes.
-@st.cache_data(ttl=300)  
 def get_decrypted_api_key(uid: str) -> str | None:
+    """Load one learner's key through the session-bound RLS client."""
     sb = get_client()
     try:
         res = sb.table("profiles").select("api_key").eq("id", uid).single().execute()

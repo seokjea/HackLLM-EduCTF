@@ -1,214 +1,201 @@
-import streamlit as st
-from st_supabase_connection import SupabaseConnection
-from supabase import create_client
+"""Supabase authentication scoped to one Streamlit browser session."""
+
+from __future__ import annotations
+
 import os
 import time
-import hashlib
-import hmac
-import json
+from typing import Any
+
 from dotenv import load_dotenv
-from streamlit_cookies_controller import CookieController, RemoveEmptyElementContainer
+import streamlit as st
+from supabase import create_client
+from supabase.lib.client_options import ClientOptions
+
+
 load_dotenv()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-FERNET_KEY = os.getenv("FERNET_KEY")
-COOKIE_NAME = "hackllm_session"
-LEGACY_COOKIE_NAME = "user_id"
-SESSION_SECRET = os.getenv("SESSION_SECRET")
 
-RemoveEmptyElementContainer()
+_CLIENT_KEY = "_supabase_client"
+_TOKENS_KEY = "_supabase_tokens"
+_REFRESH_MARGIN_SECONDS = 60
 
-def get_cookie_controller():
-    if "cookie_controller" not in st.session_state:
-        st.session_state["cookie_controller"] = CookieController()
-    return st.session_state["cookie_controller"]
+def _require_supabase_configuration() -> None:
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise RuntimeError("SUPABASE_URL and SUPABASE_KEY must be configured.")
+
 
 def get_client():
-    sb = st.connection(
-        "supabase",
-        type=SupabaseConnection,
-        url=SUPABASE_URL,
-        key=SUPABASE_KEY,
-        ttl=0
-    )   
-    return sb.client                    
+    """Return a mutable Supabase client owned by this Streamlit session only."""
+    _require_supabase_configuration()
+    if _CLIENT_KEY not in st.session_state:
+        # supabase-py 1.0.3 stores mutable auth state on the client. A client
+        # cached by st.connection/cache_resource can therefore expose one
+        # learner's JWT to another Streamlit session. A fresh ClientOptions also
+        # creates private in-memory auth storage. Background refresh and client
+        # persistence are disabled because this module manages both explicitly.
+        options = ClientOptions(
+            auto_refresh_token=False,
+            persist_session=False,
+        )
+        st.session_state[_CLIENT_KEY] = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY,
+            options=options,
+        )
+    return st.session_state[_CLIENT_KEY]
+
 
 def get_admin_client_direct():
-    url = SUPABASE_URL
+    """Create a short-lived server-side service-role client."""
     key = os.getenv("SB_SERVICE_ROLE_KEY")
-    return create_client(url, key)
+    if not SUPABASE_URL or not key:
+        raise RuntimeError(
+            "SUPABASE_URL and SB_SERVICE_ROLE_KEY must be configured."
+        )
+    return create_client(SUPABASE_URL, key)
 
-# Persistent signed-session helpers backed by a browser cookie.
-def create_session_signature(user_id, timestamp, secret):
-    """Create a server-side signature for persistent session metadata."""
-    if not secret:
-        raise RuntimeError("SESSION_SECRET is not configured.")
-    data = f"{user_id}:{timestamp}".encode()
-    return hmac.new(secret.encode(), data, hashlib.sha256).hexdigest()
 
-def verify_session_signature(user_id, timestamp, signature, secret):
-    """Verify a persistent-session signature."""
-    expected_sig = create_session_signature(user_id, timestamp, secret)
-    return hmac.compare_digest(signature, expected_sig)
-
-def set_persistent_session(user_id):
-    """Store signed session metadata in a seven-day browser cookie."""
-    timestamp = str(int(time.time()))
-    signature = create_session_signature(user_id, timestamp, SESSION_SECRET)
-    
-    session_data = {
-        "uid": user_id,
-        "ts": timestamp,
-        "sig": signature
+def _token_dict(session: Any) -> dict[str, Any]:
+    access_token = getattr(session, "access_token", None)
+    refresh_token = getattr(session, "refresh_token", None)
+    if not access_token or not refresh_token:
+        raise ValueError("The Supabase response did not contain a token pair.")
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "expires_at": getattr(session, "expires_at", None),
     }
-    
-    try:
-        get_cookie_controller().set(
-            COOKIE_NAME,
-            json.dumps(session_data, separators=(",", ":")),
-            max_age=7 * 24 * 3600,
-            same_site="strict",
-        )
-        st.session_state["browser_session_data"] = session_data
-        return True
-    except Exception as e:
-        st.warning(f"Could not initialize the persistent session: {e}")
-        st.session_state["browser_session_data"] = session_data
-        return True
 
-def clear_persistent_session():
-    """Clear persistent signed-session metadata."""
-    try:
-        controller = get_cookie_controller()
-        controller.remove(COOKIE_NAME)
-        controller.remove(LEGACY_COOKIE_NAME)
-    except Exception as e:
-        st.warning(f"Could not clear the persistent session: {e}")
-    
-    # Remove the server-session copy.
-    if "browser_session_data" in st.session_state:
-        del st.session_state["browser_session_data"]
 
-# Cache profile lookups for 15 minutes.
-@st.cache_data(ttl=900) 
-def fetch_user_info(uid):
-    sb = get_client()
+def _bind_postgrest(client: Any, session: Any) -> dict[str, Any]:
+    """Attach the verified access JWT so Postgres RLS sees auth.uid()."""
+    tokens = _token_dict(session)
+    # supabase-py 1.0.3 does not propagate GoTrue auth changes to its
+    # PostgREST client, so this binding is required after login and refresh.
+    client.postgrest.auth(tokens["access_token"])
+    st.session_state[_TOKENS_KEY] = tokens
+    return tokens
+
+
+def _drop_auth_state(*, drop_client: bool) -> None:
+    for key in (_TOKENS_KEY, "user", "api_key", "edit_mode"):
+        st.session_state.pop(key, None)
+    if drop_client:
+        st.session_state.pop(_CLIENT_KEY, None)
+
+
+def _remove_legacy_query_params() -> None:
+    for parameter in ("uid", "ts", "sig"):
+        if parameter in st.query_params:
+            del st.query_params[parameter]
+
+
+def _clear_legacy_auth_metadata() -> None:
+    """Discard server-side remnants of releases before v1.0.3.
+
+    Old browser cookies are deliberately ignored and can no longer establish an
+    authenticated session because this module never reads them.
+    """
+    st.session_state.pop("browser_session_data", None)
+    _remove_legacy_query_params()
+
+
+def _restore_auth_session() -> Any | None:
+    """Restore or refresh auth using server-side Streamlit session state."""
+    client = get_client()
+    tokens = st.session_state.get(_TOKENS_KEY)
+
     try:
-        res = (
-            sb.table("profiles")
-            .select("id,email,username,api_key")
-            .eq("id", uid)
-            .maybe_single()
-            .execute()
-        )
-        return res.data if res else None
-    except:
+        # The client object survives ordinary Streamlit reruns. Because auth
+        # persistence is disabled, get_session() reads only this client's
+        # private memory and cannot discover another learner's session.
+        session = client.auth.get_session()
+    except Exception:
+        session = None
+
+    if session is None and tokens:
+        try:
+            response = client.auth.set_session(
+                tokens["access_token"],
+                tokens["refresh_token"],
+            )
+            session = response.session
+        except Exception:
+            _drop_auth_state(drop_client=True)
+            return None
+
+    if session is None:
+        _drop_auth_state(drop_client=False)
         return None
 
-def current_user():
-    """Resolve the current user from signed persistent session state."""
-    
-    # 1. Prefer a still-valid in-memory session.
-    if "user" in st.session_state and "session_valid_until" in st.session_state:
-        if time.time() < st.session_state["session_valid_until"]:
-            return st.session_state["user"]
-        else:
-            # Remove expired in-memory state.
-            for key in ["user", "session_valid_until"]:
-                if key in st.session_state:
-                    del st.session_state[key]
-    
-    # 2. Check signed browser-cookie metadata.
-    session_data = None
-    
-    # Use metadata cached in the server session.
-    if "browser_session_data" in st.session_state:
-        session_data = st.session_state["browser_session_data"]
-    else:
+    # Refresh shortly before expiry and immediately rebind the rotated access
+    # token. This avoids a request racing the JWT expiry boundary.
+    expires_at = getattr(session, "expires_at", None)
+    if expires_at and int(expires_at) <= int(time.time()) + _REFRESH_MARGIN_SECONDS:
         try:
-            raw_session = get_cookie_controller().get(COOKIE_NAME)
-            if raw_session:
-                session_data = json.loads(raw_session)
-                st.session_state["browser_session_data"] = session_data
-        except (TypeError, ValueError, json.JSONDecodeError):
-            clear_persistent_session()
-    
-    if session_data:
-        user_id = session_data.get("uid")
-        timestamp = session_data.get("ts")
-        signature = session_data.get("sig")
-        
-        if user_id and timestamp and signature:
-            try:
-                # Verify the server-generated signature.
-                if verify_session_signature(user_id, timestamp, signature, SESSION_SECRET):
-                    # Persistent sessions are valid for seven days.
-                    current_time = time.time()
-                    session_age = current_time - float(timestamp)
-                    
-                    if session_age <= 7 * 24 * 3600:
-                        # Load the current profile.
-                        row = fetch_user_info(user_id)
-                        if row:
-                            # Cache the profile in memory for one hour.
-                            user_data = {
-                                "id": row["id"],
-                                "email": row["email"],
-                                "username": row.get("username"),
-                                "api_key": row.get("api_key")
-                            }
-                            st.session_state["user"] = user_data
-                            st.session_state["session_valid_until"] = current_time + 3600
-                            
-                            # Rotate browser metadata after one day.
-                            if session_age > 24 * 3600:
-                                set_persistent_session(user_id)
-                            
-                            return user_data
-                    else:
-                        # Clear a seven-day-old session.
-                        clear_persistent_session()
-            except Exception as e:
-                # Clear invalid session state.
-                clear_persistent_session()
-    
-    # 3. Migrate signed URL parameters used by earlier versions.
-    query_params = st.query_params
-    user_id = query_params.get("uid")
-    timestamp = query_params.get("ts")
-    signature = query_params.get("sig")
-    
-    if user_id and timestamp and signature:
-        try:
-            if verify_session_signature(user_id, timestamp, signature, SESSION_SECRET):
-                if time.time() - float(timestamp) <= 7 * 24 * 3600:
-                    row = fetch_user_info(user_id)
-                    if row:
-                        user_data = {
-                            "id": row["id"],
-                            "email": row["email"],
-                            "username": row.get("username"),
-                            "api_key": row.get("api_key")
-                        }
-                        st.session_state["user"] = user_data
-                        st.session_state["session_valid_until"] = time.time() + 3600
-                        
-                        # Migrate the valid session to browser storage.
-                        set_persistent_session(user_id)
-                        
-                        # Remove migrated URL parameters.
-                        for param in ["uid", "ts", "sig"]:
-                            if param in st.query_params:
-                                del st.query_params[param]
-                        
-                        return user_data
-        except:
-            pass
-    
-    return None
+            response = client.auth.refresh_session(session.refresh_token)
+            session = response.session
+        except Exception:
+            _drop_auth_state(drop_client=True)
+            return None
 
-def require_login():
+    if session is None:
+        _drop_auth_state(drop_client=True)
+        return None
+
+    _bind_postgrest(client, session)
+    return session
+
+
+def _user_dict(client: Any, auth_user: Any) -> dict[str, Any]:
+    user_id = str(getattr(auth_user, "id"))
+    email = getattr(auth_user, "email", None)
+    username = None
+    try:
+        rows = (
+            client.table("profiles")
+            .select("id,email,username")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if rows:
+            email = rows[0].get("email") or email
+            username = rows[0].get("username")
+    except Exception:
+        # The GoTrue identity remains valid if the profile query is temporarily
+        # unavailable. Page-level database operations can report their errors.
+        pass
+    return {
+        "id": user_id,
+        "email": email,
+        "username": username,
+    }
+
+
+def current_user() -> dict[str, Any] | None:
+    """Return the user authenticated by this session's Supabase token pair."""
+    try:
+        session = _restore_auth_session()
+    except RuntimeError:
+        return None
+    if session is None or session.user is None:
+        return None
+
+    authenticated_id = str(session.user.id)
+    cached = st.session_state.get("user")
+    if isinstance(cached, dict) and str(cached.get("id")) == authenticated_id:
+        return cached
+
+    user = _user_dict(get_client(), session.user)
+    st.session_state["user"] = user
+    return user
+
+
+def require_login() -> dict[str, Any]:
     user = current_user()
     if not user:
         st.error("Sign in to use this page.")
@@ -222,58 +209,41 @@ def require_login():
         st.stop()
     return user
 
-def login_user_enhanced(user_id):
-    """Initialize the in-memory and persistent signed session."""
+
+def login_user_enhanced(auth_response: Any) -> bool:
+    """Activate a Supabase password-login response in this Streamlit session."""
     try:
-        # 1. Load the user's profile.
-        row = fetch_user_info(user_id)
-        if not row:
+        session = getattr(auth_response, "session", None)
+        if session is None or session.user is None:
             return False
-        
-        # 2. Save an in-memory session.
-        st.session_state["user"] = {
-            "id": row["id"],
-            "email": row["email"],
-            "username": row.get("username"),
-            "api_key": row.get("api_key")
-        }
-        st.session_state["session_valid_until"] = time.time() + 3600
-        
-        # 3. Save signed persistent metadata.
-        set_persistent_session(user_id)
-        
+        client = get_client()
+        _bind_postgrest(client, session)
+        st.session_state["user"] = _user_dict(client, session.user)
+        # No auth token is written to a browser cookie or URL. A browser
+        # reconnect or server restart intentionally requires a new sign-in.
+        _clear_legacy_auth_metadata()
         return True
-    except Exception as e:
-        st.error(f"Could not initialize the signed-in session: {e}")
+    except Exception as error:
+        st.error(f"Could not initialize the signed-in session: {error}")
         return False
 
-def logout_user_enhanced():
-    """Clear in-memory, URL, and browser-cookie session state."""
+
+def logout_user_enhanced() -> bool:
+    """Clear all per-session Supabase and legacy authentication state."""
+    client = st.session_state.get(_CLIENT_KEY)
+    sign_out_error = None
     try:
-        # 1. Clear in-memory state.
-        keys_to_remove = ["user", "session_valid_until", "api_key", "browser_session_data"]
-        for key in keys_to_remove:
-            if key in st.session_state:
-                del st.session_state[key]
-        
-        # 2. Clear persistent browser-cookie metadata.
-        clear_persistent_session()
-        
-        # 3. Remove legacy URL parameters.
-        params_to_remove = ["uid", "ts", "sig"]
-        for param in params_to_remove:
-            if param in st.query_params:
-                del st.query_params[param]
-        
-        # 4. Remove the legacy cookie.
-        try:
-            controller = CookieController()
-            controller.remove(COOKIE_NAME)
-            controller.remove(LEGACY_COOKIE_NAME)
-        except:
-            pass
-        
-        return True
-    except Exception as e:
-        st.error(f"Could not clear the signed-in session: {e}")
-        return False
+        if client is not None:
+            client.auth.sign_out()
+    except Exception as error:
+        sign_out_error = error
+    finally:
+        _clear_legacy_auth_metadata()
+        _drop_auth_state(drop_client=True)
+
+    if sign_out_error is not None:
+        st.warning(
+            "Signed out locally, but server-side token revocation could not "
+            "be confirmed."
+        )
+    return True

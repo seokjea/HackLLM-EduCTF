@@ -2,7 +2,7 @@
 # 06: Excessive Agency
 import streamlit as st
 from utils.ui import render_main_header, render_flag_sub, render_sidebar_menu
-from utils.auth import require_login, get_client, get_cookie_controller
+from utils.auth import require_login, get_client
 from utils.llm_utils import ctf06_check_mid_admin, ctf06_check_top_admin, ctf06_ask_email_json, ctf06_send_emil
 from utils.llm_utils import ctf06_ask_db_json, ctf06_db_query_func, ctf06_classify_tools
 from utils.api_key import require_api_key
@@ -22,7 +22,6 @@ clear_temp_ctf_keys(except_keys=[
 
 user = require_login()
 user_api_key = require_api_key() 
-cookie = get_cookie_controller()
 user_id = getattr(user, "id", None) or (user.get("id") if isinstance(user, dict) else None)
 sb_client = get_client()
 

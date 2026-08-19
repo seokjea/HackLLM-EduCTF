@@ -3,7 +3,7 @@
 import streamlit as st
 from utils.llm_utils import run_xss_with_selenium, ctf05_generate_ai_response
 from utils.ui import render_main_header, render_flag_sub, render_sidebar_menu
-from utils.auth import require_login, get_cookie_controller
+from utils.auth import require_login
 from utils.api_key import require_api_key
 import time
 from utils.session_clear import clear_temp_ctf_keys
@@ -18,8 +18,6 @@ clear_temp_ctf_keys(except_keys=[
 
 user = require_login()
 user_api_key = require_api_key()
-cookie = get_cookie_controller()
-
 # Session initialization
 if "ctf05_admin_cookie" not in st.session_state:
     st.session_state["ctf05_admin_cookie"] = "admin_session=assistant_manager_j_secret_cookie_12345"

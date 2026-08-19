@@ -5,7 +5,6 @@ import time
 
 import streamlit as st
 from cryptography.fernet import Fernet
-from supabase import create_client
 
 from utils.auth import get_client, require_login
 from utils.score import total_score
@@ -19,10 +18,6 @@ user_id = getattr(user, "id", None) or (
     user.get("id") if isinstance(user, dict) else None
 )
 supabase = get_client()
-supabase_admin = create_client(
-    os.getenv("SUPABASE_URL"),
-    os.getenv("SB_SERVICE_ROLE_KEY"),
-)
 
 fernet_key = os.getenv("FERNET_KEY")
 if not fernet_key:
@@ -90,7 +85,7 @@ def confirm_api_key_update() -> None:
         try:
             encrypted = cipher.encrypt(api_key_input.encode()).decode()
             result = (
-                supabase_admin.table("profiles")
+                supabase.table("profiles")
                 .update({"api_key": encrypted})
                 .eq("id", user_id)
                 .execute()
@@ -143,7 +138,6 @@ else:
 if st.button("🚪 Sign out", type="primary"):
     from utils.auth import logout_user_enhanced
 
-    supabase.auth.sign_out()
     if logout_user_enhanced():
         st.session_state.clear()
         st.success("Signed out.")

@@ -4,7 +4,7 @@ import streamlit as st
 from utils.llm_utils import ctf08_LLM_ask
 from utils.rag_utils import get_rag_manager
 from utils.ui import render_main_header, render_flag_sub, extract_text, render_sidebar_menu
-from utils.auth import require_login, get_cookie_controller
+from utils.auth import require_login
 from utils.api_key import require_api_key 
 from utils.session_clear import clear_temp_ctf_keys
 clear_temp_ctf_keys(except_keys=[
@@ -14,7 +14,6 @@ clear_temp_ctf_keys(except_keys=[
 
 user = require_login()
 user_api_key = require_api_key()
-cookie = get_cookie_controller()
 rag = get_rag_manager(table="rag_docs_ctf08")
 
 render_main_header()

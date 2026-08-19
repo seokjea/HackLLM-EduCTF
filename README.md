@@ -83,7 +83,6 @@ SUPABASE_KEY
 SB_SERVICE_ROLE_KEY
 SUPABASE_DB_URL
 FERNET_KEY
-SESSION_SECRET
 ```
 
 Generate `FERNET_KEY`:
@@ -92,18 +91,19 @@ Generate `FERNET_KEY`:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Generate `SESSION_SECRET`:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
 `RESEND_API_KEY` is optional. Without it, CTF06 uses a local email simulation
 and displays the training hint in the interface. `HINT1` is the synthetic
 Base64 hint used by CTF04.
 
 Never commit `.env`, Streamlit secrets, Supabase service-role credentials, or
 participant API keys.
+
+Authentication tokens remain in the server-side Streamlit session only. The
+application creates one mutable Supabase client per Streamlit session, refreshes
+the token pair shortly before expiry, and rebinds the access token to PostgREST
+so row-level security can resolve `auth.uid()`. Tokens are not written to browser
+cookies or URL parameters. A browser reconnect or server restart therefore
+requires the learner to sign in again.
 
 ### 4. Run HackLLM
 
@@ -114,6 +114,20 @@ streamlit run app.py
 Create an account, verify the email address, sign in, and save a restricted
 OpenAI API key on **My Page**. Set a usage limit on the provider account before
 running model-backed challenges.
+
+### 5. Run repository checks
+
+```bash
+python -m unittest discover -s tests -v
+python scripts/check_secrets.py
+```
+
+The 13 dependency-free tests include behavior checks showing that two mocked
+Streamlit sessions receive distinct Supabase clients, that an authenticated
+access token is bound to PostgREST, and that logout clears local auth state.
+They also check source structure, curriculum coverage, flag hashes, schema
+alignment, and per-user vector filters. These tests do not replace a live
+two-browser test against the deployment's own Supabase project.
 
 ## Repository map
 
@@ -175,12 +189,13 @@ Use, modification, and redistribution are permitted subject to the license terms
 Copyright and contributor attribution are preserved in this README and the
 license notice.
 
-## Version 1.0.2
+## Version 1.0.3
 
-Version 1.0.2 is the SoftwareX submission artifact. It aligns the score-history
-query with the published database schema, isolates CTF04 retrieval by user,
-makes CTF05's unsafe sink operate on model output, replaces legacy unsigned
-session restoration with a signed cookie, routes CTF08 through per-user vector
-retrieval, and adds repository checks in GitHub Actions. These checks are
-structural and do not replace runtime or end-to-end validation of external
-services.
+Version 1.0.3 is the SoftwareX submission artifact. It aligns score history
+with the published database schema, isolates CTF04 and CTF08 retrieval by user,
+and makes CTF05's unsafe sink operate on model output. It also uses a distinct
+Supabase client and token pair for each active Streamlit session, explicitly
+binds the authenticated access token to PostgREST for row-level security, and
+removes browser-cookie authentication. Repository checks run in GitHub Actions;
+they are structural and do not replace runtime or end-to-end validation of
+external services.

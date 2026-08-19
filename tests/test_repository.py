@@ -130,12 +130,21 @@ class RepositoryTests(unittest.TestCase):
     def test_softwarex_licence_filename_is_present(self) -> None:
         self.assertTrue((ROOT / "Licence.txt").is_file())
 
-    def test_signed_session_uses_hmac_cookie(self) -> None:
+    def test_supabase_auth_is_scoped_to_streamlit_session(self) -> None:
         auth = (ROOT / "utils" / "auth.py").read_text(encoding="utf-8")
-        self.assertIn("hmac.compare_digest", auth)
-        self.assertIn('COOKIE_NAME = "hackllm_session"', auth)
-        self.assertIn("max_age=7 * 24 * 3600", auth)
-        self.assertNotIn("components.html", auth)
+        login = (ROOT / "pages" / "login.py").read_text(encoding="utf-8")
+        api_key = (ROOT / "utils" / "api_key.py").read_text(encoding="utf-8")
+        self.assertIn("ClientOptions(", auth)
+        self.assertIn("auto_refresh_token=False", auth)
+        self.assertIn("persist_session=False", auth)
+        self.assertIn("st.session_state[_CLIENT_KEY] = create_client", auth)
+        self.assertIn('client.postgrest.auth(tokens["access_token"])', auth)
+        self.assertIn("client.auth.refresh_session(session.refresh_token)", auth)
+        self.assertNotIn("st.connection(", auth)
+        self.assertNotIn("controller.set(", auth)
+        self.assertIn("login_user_enhanced(res)", login)
+        self.assertNotIn("login_user_enhanced(res.user.id)", login)
+        self.assertNotIn("@st.cache_data", api_key)
 
 
 if __name__ == "__main__":
